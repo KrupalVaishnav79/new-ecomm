@@ -118,16 +118,20 @@ function ScrollToTop() {
   return null;
 }
 
+import { BrandProvider } from '@/lib/brand';
+
 export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
-      <AuthProvider>
-        <CartProvider>
-          <AppRoutes />
-          <CartDrawer />
-        </CartProvider>
-      </AuthProvider>
+      <BrandProvider>
+        <AuthProvider>
+          <CartProvider>
+            <AppRoutes />
+            <CartDrawer />
+          </CartProvider>
+        </AuthProvider>
+      </BrandProvider>
     </BrowserRouter>
   );
 }

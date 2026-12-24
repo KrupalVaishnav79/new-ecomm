@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import api from '@/lib/api';
+import { useBrand } from '@/lib/brand';
 import { getImageUrl } from '@/lib/utils';
-import { Save, Key, Truck, Mail, Percent, Store, Link2, Share2, ImageIcon, Trash2, Phone, Plus, Database, Bell } from 'lucide-react';
+import { Save, Key, Truck, Mail, Percent, Store, Link2, Share2, ImageIcon, Trash2, Phone, Plus, Database, Bell, Sparkles, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const TABS = [
@@ -19,7 +20,12 @@ const TABS = [
 type TabId = typeof TABS[number]['id'];
 
 export default function AdminSettings() {
+  const { setBrandLocal } = useBrand();
   const [tab, setTab] = useState<TabId>('store');
+  const [brandName, setBrandName] = useState('PrimeX PC');
+  const [brandTagline, setBrandTagline] = useState('Custom Rig Studio');
+  const [brandLogo, setBrandLogo] = useState('/primex-logo.jpeg');
+  const [logoUploading, setLogoUploading] = useState(false);
   const [keyId, setKeyId] = useState('');
   const [keySecret, setKeySecret] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
@@ -74,6 +80,9 @@ export default function AdminSettings() {
       setSmtpPass(r.data.smtp_pass || '');
       setFromName(r.data.email_from_name || 'PrimeX PC');
       setFromAddress(r.data.email_from_address || 'noreply@primexpc.com');
+      setBrandName(r.data.brand_name || 'PrimeX PC');
+      setBrandTagline(r.data.brand_tagline || 'Custom Rig Studio');
+      setBrandLogo(r.data.brand_logo || '/primex-logo.jpeg');
       setStoreName(r.data.store_name || '');
       setStoreAddress(r.data.store_address || '');
       setStoreCity(r.data.store_city || '');
@@ -106,6 +115,7 @@ export default function AdminSettings() {
         shiprocket_email: srEmail, shiprocket_password: srPassword,
         smtp_host: smtpHost, smtp_port: smtpPort, smtp_user: smtpUser, smtp_pass: smtpPass,
         email_from_name: fromName, email_from_address: fromAddress,
+        brand_name: brandName, brand_tagline: brandTagline, brand_logo: brandLogo,
         store_name: storeName, store_address: storeAddress, store_city: storeCity, store_state: storeState,
         store_pincode: storePincode, store_phone: storePhone,
         store_phones: JSON.stringify(storePhones.filter((p) => p.number.trim())),
@@ -115,6 +125,7 @@ export default function AdminSettings() {
         social_links: JSON.stringify(socialLinks),
         custom_footer_links: JSON.stringify(footerLinks),
       });
+      setBrandLocal({ brandName, brandTagline, brandLogo });
       setMsg('Settings saved');
     } catch { setMsg('Failed to save'); }
     finally { setSaving(false); }
@@ -177,6 +188,54 @@ export default function AdminSettings() {
       <form onSubmit={save} className="rounded-xl border border-border bg-card p-6 space-y-4">
         {tab === 'store' && (
           <>
+            <Section icon={Sparkles} title="Brand Identity (Website Name & Logo)">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <Field label="Brand Name" value={brandName} onChange={setBrandName} placeholder="e.g. Famberzbuilt / PrimeX PC" />
+                <Field label="Brand Tagline" value={brandTagline} onChange={setBrandTagline} placeholder="e.g. Custom Rig Studio" />
+              </div>
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <img
+                  src={brandLogo.startsWith('/uploads/') ? getImageUrl(brandLogo) : brandLogo || '/primex-logo.jpeg'}
+                  alt="Brand logo preview"
+                  className="h-14 w-14 rounded-xl object-cover border border-white/15 bg-black"
+                />
+                <div className="flex-1 min-w-[200px]">
+                  <Field label="Logo URL (or upload below)" value={brandLogo} onChange={setBrandLogo} placeholder="/primex-logo.jpeg" />
+                </div>
+                <label className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#fe0000] px-4 py-2 text-xs font-bold text-white cursor-pointer hover:bg-[#d40000] transition">
+                  <Upload className="h-3.5 w-3.5" />
+                  {logoUploading ? 'Uploading...' : 'Upload Logo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={logoUploading}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setLogoUploading(true);
+                      try {
+                        const fd = new FormData();
+                        fd.append('logo', file);
+                        const res = await api.post('/admin/settings/logo', fd, {
+                          headers: { 'Content-Type': 'multipart/form-data' },
+                        });
+                        if (res.data?.brand_logo) {
+                          setBrandLogo(res.data.brand_logo);
+                          setBrandLocal({ brandLogo: res.data.brand_logo });
+                          setMsg('Brand logo updated!');
+                        }
+                      } catch {
+                        setMsg('Logo upload failed');
+                      } finally {
+                        setLogoUploading(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </Section>
+
             <Section icon={Store} title="Store Info">
               <Field label="Store Name" value={storeName} onChange={setStoreName} placeholder="PrimeX PC" />
               <Field label="Address" value={storeAddress} onChange={setStoreAddress} placeholder="Street address" />

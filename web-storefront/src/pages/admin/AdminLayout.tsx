@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
+import { useBrand } from '@/lib/brand';
 import {
   LayoutDashboard, Package, ClipboardList, Users, LogOut, Settings, Percent, Tag,
   Menu, X, FileText, Coins, PackagePlus, FileSpreadsheet, ScrollText, HelpCircle, Boxes,
@@ -90,6 +91,7 @@ const roleLabel: Record<string, string> = {
 
 export default function AdminLayout() {
   const { user, logout, isAdmin, isCA, isShipping } = useAuth();
+  const { brandName, resolvedLogo, brandInitial } = useBrand();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -142,13 +144,15 @@ export default function AdminLayout() {
         }`}
       >
         <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#fe0000] to-[#990000] text-lg font-black italic text-white shadow-[0_4px_14px_rgba(254,0,0,0.35)]">
-            P
-          </div>
-          <div>
-            <div className="text-sm font-extrabold tracking-tight text-white">
-              prime<span className="text-[#fe0000]">x</span>pc
+          {resolvedLogo && resolvedLogo !== '/primex-logo.jpeg' ? (
+            <img src={resolvedLogo} alt={brandName} className="h-10 w-10 rounded-xl object-cover ring-2 ring-[#fe0000]/40" />
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#fe0000] to-[#990000] text-lg font-black italic text-white shadow-[0_4px_14px_rgba(254,0,0,0.35)]">
+              {brandInitial}
             </div>
+          )}
+          <div>
+            <div className="text-sm font-extrabold tracking-tight text-white">{brandName}</div>
             <div className="text-[10px] font-bold uppercase tracking-widest text-[#ff6b78]">
               {roleLabel[user?.role || ''] || 'Staff'} Studio
             </div>

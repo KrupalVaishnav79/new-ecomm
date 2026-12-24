@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { useBrand } from '@/lib/brand';
 import { authApi } from '@/lib/api';
 
 function safeRedirect(url: string | null): string {
@@ -15,6 +16,7 @@ export default function Auth() {
   const [searchParams] = useSearchParams();
   const redirectTo = safeRedirect(searchParams.get('redirect'));
   const { user, login, register } = useAuth();
+  const { brandName, resolvedLogo, brandInitial } = useBrand();
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -89,9 +91,17 @@ export default function Auth() {
 
           {/* Brand Header */}
           <div className="text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#fe0000] to-[#990000] text-3xl font-black italic text-white shadow-[0_8px_25px_rgba(254,0,0,0.4)]">
-              P
-            </div>
+            {resolvedLogo && resolvedLogo !== '/primex-logo.jpeg' ? (
+              <img
+                src={resolvedLogo}
+                alt={brandName}
+                className="mx-auto h-16 w-16 rounded-2xl object-cover shadow-[0_8px_25px_rgba(254,0,0,0.4)] ring-2 ring-[#fe0000]/50"
+              />
+            ) : (
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#fe0000] to-[#990000] text-3xl font-black italic text-white shadow-[0_8px_25px_rgba(254,0,0,0.4)]">
+                {brandInitial}
+              </div>
+            )}
             <h1 className="mt-4 text-[22px] font-extrabold text-white tracking-tight">
               {mode === 'forgot' ? 'Reset Password' : mode === 'signup' ? 'Create Account' : 'Welcome Back'}
             </h1>

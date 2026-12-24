@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import JSZip from "jszip";
 import * as BSON from "bson";
 import { protectRoute, adminOnly } from "../middleware/auth.middleware.js";
-import { getSettings, updateSettings, getPublicKey, uploadBanners, deleteBanner } from "../controllers/setting.controller.js";
+import { getSettings, updateSettings, getPublicKey, uploadBanners, deleteBanner, uploadBrandLogo } from "../controllers/setting.controller.js";
 import { sendTestEmail, sendEmail } from "../config/email.js";
 import { getSetting } from "../models/setting.model.js";
 import { upload } from "../middleware/multer.middleware.js";
@@ -90,6 +90,7 @@ router.get("/", protectRoute, adminOnly, getSettings);
 router.put("/", protectRoute, adminOnly, updateSettings);
 router.post("/banners", protectRoute, adminOnly, upload.array("banners", 6), uploadBanners);
 router.delete("/banners/:index", protectRoute, adminOnly, deleteBanner);
+router.post("/logo", protectRoute, adminOnly, upload.single("logo"), uploadBrandLogo);
 
 router.post("/contact", async (req, res) => {
   try {
@@ -137,6 +138,9 @@ router.get("/public/store-info", async (req, res) => {
       phones = [];
     }
     const data = {
+      brand_name: await getSetting("brand_name", "PrimeX PC"),
+      brand_tagline: await getSetting("brand_tagline", "Custom Rig Studio"),
+      brand_logo: await getSetting("brand_logo", "/primex-logo.jpeg"),
       store_name: await getSetting("store_name", "PrimeX PC"),
       store_address: await getSetting("store_address", ""),
       store_city: await getSetting("store_city", "Ahmedabad"),
@@ -152,6 +156,7 @@ router.get("/public/store-info", async (req, res) => {
     res.status(200).json(data);
   } catch {
     res.status(200).json({
+      brand_name: "PrimeX PC", brand_tagline: "Custom Rig Studio", brand_logo: "/primex-logo.jpeg",
       store_name: "PrimeX PC", store_address: "", store_city: "Ahmedabad",
       store_state: "Gujarat", store_pincode: "380054", store_phone: "9911652153",
       store_phones: [], store_email: "primexpc24@gmail.com",

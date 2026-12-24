@@ -6,6 +6,7 @@ import {
   Coins, Monitor, ShieldCheck, Truck, CreditCard, Headphones, Sparkles
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { useBrand } from '@/lib/brand';
 import { useCart, formatINR } from '@/lib/cart';
 import { fetchCategories } from '@/data/products';
 import { getImageUrl } from '@/lib/utils';
@@ -14,6 +15,7 @@ import type { Product } from '@/types';
 
 export default function Layout() {
   const { user, logout, isStaff } = useAuth();
+  const { brandName, brandTagline, resolvedLogo, brandInitial } = useBrand();
   const { count } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -189,16 +191,16 @@ export default function Layout() {
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
             <img
-              src="/primex-logo.jpeg"
-              alt="PrimeX PC"
+              src={resolvedLogo}
+              alt={brandName}
               className="h-9 w-9 rounded-full object-cover ring-2 ring-[#e63946]/60"
             />
             <div className="leading-tight hidden sm:block">
               <div className="text-lg font-extrabold tracking-tight text-white">
-                prime<span className="text-[#e63946]">x</span>pc
+                {brandName}
               </div>
               <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#94a3b8]">
-                Custom Rig Studio
+                {brandTagline}
               </div>
             </div>
           </Link>
@@ -492,10 +494,8 @@ export default function Layout() {
         <div className="fixed inset-0 z-50 bg-[#0b0d13]/98 backdrop-blur-md lg:hidden flex flex-col">
           <div className="flex items-center justify-between p-4 border-b border-white/[0.08]">
             <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5">
-              <img src="/primex-logo.jpeg" alt="Logo" className="h-8 w-8 rounded-full ring-2 ring-[#e63946]/60" />
-              <span className="font-extrabold tracking-tight text-white">
-                prime<span className="text-[#e63946]">x</span>pc
-              </span>
+              <img src={resolvedLogo} alt={brandName} className="h-8 w-8 rounded-full object-cover ring-2 ring-[#e63946]/60" />
+              <span className="font-extrabold tracking-tight text-white">{brandName}</span>
             </Link>
             <button onClick={() => setMenuOpen(false)} className="rounded-full p-2 text-[#94a3b8] hover:text-white">
               <X className="h-5 w-5" />
@@ -607,14 +607,16 @@ export default function Layout() {
             {/* Brand Column */}
             <div>
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#e63946] to-[#991b1b] text-white font-black text-2xl shadow-[0_0_20px_rgba(230,57,70,0.4)]">
-                  P
-                </div>
-                <div>
-                  <div className="text-xl font-black tracking-tight text-white">
-                    prime<span className="text-[#e63946]">x</span>pc
+                {resolvedLogo && resolvedLogo !== '/primex-logo.jpeg' ? (
+                  <img src={resolvedLogo} alt={brandName} className="h-12 w-12 rounded-xl object-cover ring-2 ring-[#e63946]/40" />
+                ) : (
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#e63946] to-[#991b1b] text-white font-black text-2xl shadow-[0_0_20px_rgba(230,57,70,0.4)]">
+                    {brandInitial}
                   </div>
-                  <div className="text-[11px] text-[#94a3b8]">Custom Rig Studio</div>
+                )}
+                <div>
+                  <div className="text-xl font-black tracking-tight text-white">{brandName}</div>
+                  <div className="text-[11px] text-[#94a3b8]">{brandTagline}</div>
                 </div>
               </div>
               <p className="mt-4 text-xs leading-relaxed text-[#94a3b8] max-w-xs">
@@ -708,7 +710,7 @@ export default function Layout() {
         {/* Copyright */}
         <div className="border-t border-white/[0.06] bg-black/50 py-4">
           <div className="container mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 px-4 text-xs text-[#64748b]">
-            <p>© {new Date().getFullYear()} PrimeX PC · All rights reserved.</p>
+            <p>© {new Date().getFullYear()} {brandName} · All rights reserved.</p>
             <p>Built with Rig Configurator 2.0</p>
           </div>
         </div>

@@ -16,6 +16,9 @@ export async function getSettings(req, res) {
       smtp_pass: await getSetting("smtp_pass", "") ? "••••••••" : "",
       email_from_name: await getSetting("email_from_name", "PrimeX PC"),
       email_from_address: await getSetting("email_from_address", "noreply@primexpc.com"),
+      brand_name: await getSetting("brand_name", "PrimeX PC"),
+      brand_tagline: await getSetting("brand_tagline", "Custom Rig Studio"),
+      brand_logo: await getSetting("brand_logo", "/primex-logo.jpeg"),
       store_name: await getSetting("store_name", ""),
       store_address: await getSetting("store_address", ""),
       store_city: await getSetting("store_city", ""),
@@ -56,6 +59,7 @@ export async function updateSettings(req, res) {
       shiprocket_email, shiprocket_password,
       smtp_host, smtp_port, smtp_user, smtp_pass,
       email_from_name, email_from_address, gst_rates,
+      brand_name, brand_tagline, brand_logo,
       store_name, store_address, store_city, store_state, store_pincode, store_phone, store_phones, store_email,
       store_hours, store_whatsapp, store_gstin,
       social_links, custom_footer_links,
@@ -84,6 +88,9 @@ export async function updateSettings(req, res) {
     if (gst_rates !== undefined) {
       await set("gst_rates", typeof gst_rates === "string" ? gst_rates : JSON.stringify(gst_rates), "");
     }
+    await set("brand_name", brand_name, "");
+    await set("brand_tagline", brand_tagline, "");
+    await set("brand_logo", brand_logo, "");
     await set("store_name", store_name, "");
     await set("store_address", store_address, "");
     await set("store_city", store_city, "");
@@ -157,5 +164,17 @@ export async function getPublicKey(req, res) {
     res.status(200).json({ key_id: keyId });
   } catch {
     res.status(200).json({ key_id: process.env.RAZORPAY_KEY_ID || "" });
+  }
+}
+
+export async function uploadBrandLogo(req, res) {
+  try {
+    if (!req.file) return res.status(400).json({ error: "No logo file uploaded" });
+    const { setSetting } = await import("../models/setting.model.js");
+    const logoUrl = `/uploads/${req.file.filename}`;
+    await setSetting("brand_logo", logoUrl);
+    res.status(200).json({ brand_logo: logoUrl, message: "Brand logo uploaded" });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to upload brand logo" });
   }
 }
