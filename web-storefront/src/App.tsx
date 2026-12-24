@@ -80,9 +80,9 @@ function AppRoutes() {
         <Route path="/sell/submit" element={<SellSubmit />} />
         <Route path="/sell/status" element={<SellStatus />} />
         <Route path="/sell/leads" element={<SellHome />} />
+        <Route path="/auth" element={<Auth />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
       </Route>
-      <Route path="/auth" element={<Auth />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
         <Route index element={<AdminDashboard />} />
         <Route path="products" element={<AdminOnly><AdminProducts /></AdminOnly>} />

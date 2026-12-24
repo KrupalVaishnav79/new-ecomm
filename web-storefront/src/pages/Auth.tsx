@@ -1,5 +1,6 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { authApi } from '@/lib/api';
 
@@ -18,16 +19,20 @@ export default function Auth() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  useEffect(() => { if (user) navigate(redirectTo); }, [user, navigate, redirectTo]);
+  useEffect(() => {
+    if (user) navigate(redirectTo);
+  }, [user, navigate, redirectTo]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
+    setSuccessMsg(null);
     try {
       if (mode === 'signup') {
         await register(name, email, password);
@@ -41,67 +46,186 @@ export default function Auth() {
         navigate(redirectTo);
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Something went wrong';
+      const message =
+        err instanceof Error
+          ? err.message
+          : (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Something went wrong';
       setMsg(message);
     } finally {
       setBusy(false);
     }
   }
 
-  const resetMode = () => { setMode('signin'); setMsg(null); setSuccessMsg(null); };
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8">
-        <Link to="/" className="text-xs uppercase tracking-widest text-primary">← Home</Link>
-        <h1 className="mt-4 font-display text-3xl font-black text-foreground">
-          {mode === 'forgot' ? 'Reset Password' : mode === 'signin' ? 'Sign In' : 'Create Account'}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {mode === 'forgot' ? 'Enter your email to receive a reset link.' : mode === 'signin' ? 'Sign in to your PrimeX account.' : 'Create an account to start shopping.'}
-        </p>
+    <div className="bg-[#050807] min-h-[75vh]">
+      {/* Breadcrumb Bar (famberzbuilt.in/login style) */}
+      <div className="bg-[#0f121a] border-b border-white/[0.06]">
+        <div className="container mx-auto flex items-center gap-2 px-4 py-3 text-xs text-[#94a3b8]">
+          <Link to="/" className="hover:text-white transition">Home</Link>
+          <span>/</span>
+          <span className="text-[#f8fafc] font-semibold">Login</span>
+        </div>
+      </div>
 
-        {successMsg && (
-          <div className="mt-4 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-400">{successMsg}</div>
-        )}
-
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          {mode === 'signup' && (
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Name</label>
-              <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-11 w-full rounded-md border border-border bg-input px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30" />
-            </div>
+      {/* Centered Login Card */}
+      <div className="flex items-center justify-center px-4 py-12 sm:py-16">
+        <div
+          className="relative w-full max-w-[550px] rounded-[18px] border border-[#2e2e2e] bg-[#1c1c1e] px-6 py-9 sm:px-9 sm:py-10"
+          style={{ boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6)' }}
+        >
+          {mode !== 'signin' && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signin');
+                setMsg(null);
+              }}
+              className="absolute left-6 top-6 flex h-9 w-9 items-center justify-center rounded-full border border-[#3a3a3c] bg-[#2a2a2c] text-[#ccc] hover:border-[#fe0000] hover:text-white transition"
+              aria-label="Back to Sign In"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
           )}
-          <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Email</label>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 h-11 w-full rounded-md border border-border bg-input px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30" />
+
+          {/* Brand Header */}
+          <div className="text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#fe0000] to-[#990000] text-3xl font-black italic text-white shadow-[0_8px_25px_rgba(254,0,0,0.4)]">
+              P
+            </div>
+            <h1 className="mt-4 text-[22px] font-extrabold text-white tracking-tight">
+              {mode === 'forgot' ? 'Reset Password' : mode === 'signup' ? 'Create Account' : 'Welcome Back'}
+            </h1>
+            <p className="mt-1 text-[13.5px] text-[#888]">
+              {mode === 'forgot'
+                ? 'Enter your email to receive a reset link'
+                : 'Log in or Sign up to continue'}
+            </p>
           </div>
-          {mode !== 'forgot' && (
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Password</label>
-              <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-11 w-full rounded-md border border-border bg-input px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30" />
+
+          {successMsg && (
+            <div className="mt-5 rounded-[10px] border border-[#00e676]/40 bg-[#00e676]/10 px-3.5 py-2.5 text-xs font-semibold text-[#69f0ae]">
+              {successMsg}
             </div>
           )}
-          {msg && <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">{msg}</div>}
-          <button type="submit" disabled={busy} className="w-full rounded-full bg-primary px-6 py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground shadow-[var(--shadow-glow)] transition hover:brightness-110 disabled:opacity-50">
-            {busy ? 'Please wait…' : mode === 'forgot' ? 'Send Reset Link' : mode === 'signin' ? 'Sign In' : 'Sign Up'}
-          </button>
-        </form>
 
-        {mode === 'forgot' ? (
-          <button onClick={resetMode} className="mt-4 w-full text-center text-xs text-muted-foreground hover:text-primary">
-            ← Back to Sign In
-          </button>
-        ) : (
-          <>
-            <button onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setMsg(null); }} className="mt-4 w-full text-center text-xs text-muted-foreground hover:text-primary">
-              {mode === 'signin' ? 'Need an account? Sign up' : 'Already have an account? Sign in'}
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            {mode === 'signup' && (
+              <div className="flex items-center rounded-[10px] border-[1.5px] border-[#3a3a3c] bg-[#2a2a2c] px-3.5 transition focus-within:border-[#fe0000]">
+                <User className="h-4 w-4 text-[#888] shrink-0 mr-3" />
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="h-12 w-full bg-transparent text-sm text-white placeholder-[#666] outline-none"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center rounded-[10px] border-[1.5px] border-[#3a3a3c] bg-[#2a2a2c] px-3.5 transition focus-within:border-[#fe0000]">
+              <Mail className="h-4 w-4 text-[#888] shrink-0 mr-3" />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter email address"
+                autoComplete="email"
+                className="h-12 w-full bg-transparent text-sm text-white placeholder-[#666] outline-none"
+              />
+            </div>
+
+            {mode !== 'forgot' && (
+              <div className="flex items-center rounded-[10px] border-[1.5px] border-[#3a3a3c] bg-[#2a2a2c] px-3.5 transition focus-within:border-[#fe0000]">
+                <Lock className="h-4 w-4 text-[#888] shrink-0 mr-3" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  className="h-12 w-full bg-transparent text-sm text-white placeholder-[#666] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="ml-2 text-[#888] hover:text-white transition"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            )}
+
+            {msg && (
+              <div className="rounded-[10px] border border-[#fe0000]/40 bg-[#fe0000]/10 px-3.5 py-2.5 text-xs font-semibold text-[#ff6b78]">
+                {msg}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="h-12 w-full rounded-[10px] bg-[#fe0000] text-[15px] font-bold uppercase tracking-wider text-white transition hover:bg-[#d40000] disabled:opacity-50"
+              style={{ boxShadow: '0 6px 20px rgba(254, 0, 0, 0.35)' }}
+            >
+              {busy
+                ? 'PLEASE WAIT…'
+                : mode === 'forgot'
+                ? 'SEND RESET LINK'
+                : mode === 'signup'
+                ? 'CREATE ACCOUNT'
+                : 'CONTINUE'}
             </button>
-            <button onClick={() => { setMode('forgot'); setMsg(null); }} className="mt-2 w-full text-center text-xs text-primary hover:underline">
-              Forgot your password?
-            </button>
-          </>
-        )}
+          </form>
+
+          {/* Mode Switches */}
+          <div className="mt-5 flex flex-col items-center gap-2 text-xs">
+            {mode !== 'forgot' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'signin' ? 'signup' : 'signin');
+                  setMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className="font-semibold text-[#cbd5e1] hover:text-[#fe0000] transition"
+              >
+                {mode === 'signin'
+                  ? 'New here? Create an account'
+                  : 'Already have an account? Sign in'}
+              </button>
+            )}
+            {mode === 'signin' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('forgot');
+                  setMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className="text-[#888] hover:text-white transition"
+              >
+                Forgot your password?
+              </button>
+            )}
+          </div>
+
+          {/* Legal Notice */}
+          <p className="mt-6 text-center text-[12px] text-[#555]">
+            By continuing, you agree to our{' '}
+            <Link to="/page/terms" className="text-[#888] underline hover:text-white">
+              Terms of service
+            </Link>{' '}
+            &amp;{' '}
+            <Link to="/page/privacy" className="text-[#888] underline hover:text-white">
+              Privacy policy
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
