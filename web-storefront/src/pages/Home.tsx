@@ -1,297 +1,462 @@
 import { Link } from 'react-router-dom';
-import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { Cpu, Fan, CircuitBoard, MemoryStick, HardDrive, MonitorSmartphone, Power, Box, Monitor, Keyboard, Headphones, Laptop, Zap, Shield, Truck, Wrench, Package, Heart, ChevronLeft, ChevronRight, Coins } from 'lucide-react';
-import { fetchProducts, fetchCategories, fetchFeaturedProducts } from '@/data/products';
+import React, { useEffect, useState, useRef } from 'react';
+import {
+  Laptop, Cpu, Gamepad2, Monitor, ShieldCheck, ChevronLeft, ChevronRight,
+  Heart, ShoppingCart, Bell, ArrowRight, Sparkles, CheckCircle2, Play
+} from 'lucide-react';
+import { fetchProducts } from '@/data/products';
+import { FALLBACK_BUILDER_PRODUCTS } from '@/data/builderCatalog';
+import { HOME_PANELS, HOME_FALLBACK_PRODUCTS, type HomePanelConfig } from '@/data/homeCatalog';
 import { useCart, formatINR } from '@/lib/cart';
 import { getImageUrl } from '@/lib/utils';
 import type { Product } from '@/types';
-import { FeaturedCardSkeleton, ProductCardSkeleton } from '@/components/Skeleton';
-import api from '@/lib/api';
 
-const catIcons: Record<string, React.ComponentType<{ className?: string }>> = {
-  Processor: Cpu, 'CPU Cooler': Fan, Motherboard: CircuitBoard, RAM: MemoryStick,
-  GPU: MonitorSmartphone, Storage: HardDrive, PSU: Power, Case: Box,
-  Monitor: Monitor, Peripherals: Keyboard, Accessories: Headphones, Laptop: Laptop,
+const L1_ICONS: Record<HomePanelConfig['id'], React.ComponentType<{ className?: string }>> = {
+  laptops: Laptop,
+  components: Cpu,
+  consoles: Gamepad2,
+  desktops: Monitor,
+  software: ShieldCheck,
 };
 
-function CountdownTimer({ endsAt }: { endsAt: string }) {
-  const [now, setNow] = useState(new Date());
-  useEffect(() => {
-    const i = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(i);
-  }, []);
+function ProductCarouselSection({
+  title,
+  categorySlug,
+  chips,
+  products,
+  onAddToCart,
+}: {
+  title: string;
+  categorySlug: string;
+  chips: { label: string; count?: number }[];
+  products: Product[];
+  onAddToCart: (p: Product) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
 
-  const diff = new Date(endsAt).getTime() - now.getTime();
-  if (diff <= 0) return <span className="text-[10px] font-bold text-destructive">Expired</span>;
-
-  const h = Math.floor(diff / 3600000);
-  const m = Math.floor((diff % 3600000) / 60000);
-  const s = Math.floor((diff % 60000) / 1000);
+  const scrollTrack = (dir: -1 | 1) => {
+    if (!trackRef.current) return;
+    trackRef.current.scrollBy({ left: dir * 440, behavior: 'smooth' });
+  };
 
   return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary">
-      <span className="bg-primary/10 rounded px-1">{String(h).padStart(2, '0')}h</span>
-      <span className="bg-primary/10 rounded px-1">{String(m).padStart(2, '0')}m</span>
-      <span className="bg-primary/10 rounded px-1">{String(s).padStart(2, '0')}s</span>
-    </span>
+    <div className="rounded-2xl border border-white/[0.08] bg-[#0d0f14] p-4 sm:p-5">
+      {/* Section Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-base sm:text-lg font-bold text-white">{title}</h3>
+          <span className="rounded-full border border-white/10 bg-[#161922] px-2.5 py-0.5 text-[11px] font-semibold text-[#94a3b8]">
+            {products.length} products
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <Link
+            to={`/category/${encodeURIComponent(categorySlug)}`}
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#fe0000] hover:underline"
+          >
+            View all <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+          <div className="hidden sm:flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => scrollTrack(-1)}
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#161922] text-[#cbd5e1] hover:border-white/30 hover:text-white transition"
+              aria-label="Scroll left"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTrack(1)}
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#161922] text-[#cbd5e1] hover:border-white/30 hover:text-white transition"
+              aria-label="Scroll right"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Subcategory Chips */}
+      {chips.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <Link
+              key={c.label}
+              to={`/category/${encodeURIComponent(categorySlug)}`}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#141720] px-3 py-1.5 text-xs hover:border-[#fe0000]/50 transition"
+            >
+              <span className="font-semibold text-[#e2e8f0]">{c.label}</span>
+              {typeof c.count === 'number' && (
+                <span className="text-[11px] text-[#64748b]">{c.count} items</span>
+              )}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* TOP PRODUCTS Divider */}
+      <div className="my-4 flex items-center gap-3">
+        <div className="h-px flex-1 bg-white/[0.08]" />
+        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#64748b]">
+          TOP PRODUCTS
+        </span>
+        <div className="h-px flex-1 bg-white/[0.08]" />
+      </div>
+
+      {/* Empty State or Horizontal Product Track */}
+      {products.length === 0 ? (
+        <div className="py-10 text-center">
+          <p className="text-xs text-[#94a3b8]">No in-stock products right now.</p>
+          <Link
+            to={`/category/${encodeURIComponent(categorySlug)}`}
+            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#fe0000] hover:underline"
+          >
+            Browse {title} <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : (
+        <div
+          ref={trackRef}
+          className="flex gap-3 overflow-x-auto pb-2 hide-scrollbar scroll-smooth"
+        >
+          {products.slice(0, 12).map((p) => {
+            const inStock = (p.stock ?? 0) > 0;
+            const currentPrice = p.salePrice && p.salePrice > 0 ? p.salePrice : p.price;
+            const hasMrp = p.salePrice && p.salePrice > 0 && p.price > p.salePrice;
+            const warrantyBadge =
+              p.specifications?.find((s) => s.name.toLowerCase() === 'warranty')?.value ||
+              (p.featured ? 'HOT DEAL' : p.condition === 'refurbished' ? '6M WARRANTY' : '1Y WARRANTY');
+
+            return (
+              <div
+                key={p._id}
+                className="w-[196px] shrink-0 flex flex-col rounded-xl border border-white/[0.08] bg-[#141720] overflow-hidden transition hover:border-white/20"
+              >
+                {/* Image Box */}
+                <Link to={`/product/${p._id}`} className="relative h-[124px] bg-[#0b0d13] flex items-center justify-center overflow-hidden group">
+                  <span className="absolute left-2 top-2 z-10 rounded bg-[#fbbf24] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-black">
+                    {warrantyBadge}
+                  </span>
+                  <span className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-[#cbd5e1] hover:text-[#fe0000] transition">
+                    <Heart className="h-3.5 w-3.5" />
+                  </span>
+                  {p.images?.[0] ? (
+                    <img
+                      src={getImageUrl(p.images[0])}
+                      alt={p.name}
+                      className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${!inStock ? 'opacity-40' : ''}`}
+                    />
+                  ) : (
+                    <div className={`flex flex-col items-center justify-center text-[#fe0000]/40 ${!inStock ? 'opacity-40' : ''}`}>
+                      <Cpu className="h-10 w-10" />
+                    </div>
+                  )}
+                  {!inStock && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+                      <span className="rounded-full bg-black/80 border border-white/15 px-2.5 py-0.5 text-[10px] font-bold text-[#e2e8f0]">
+                        Out of stock
+                      </span>
+                    </div>
+                  )}
+                </Link>
+
+                {/* Details */}
+                <div className="flex flex-1 flex-col justify-between p-3">
+                  <div>
+                    <Link
+                      to={`/product/${p._id}`}
+                      className="text-xs font-semibold text-[#f1f5f9] line-clamp-2 leading-snug hover:text-[#fe0000] transition min-h-[34px]"
+                    >
+                      {p.name}
+                    </Link>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-sm font-extrabold text-[#22c55e]">
+                        {formatINR(currentPrice)}
+                      </span>
+                      {hasMrp && (
+                        <span className="text-[11px] text-[#64748b] line-through">
+                          {formatINR(p.price)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {inStock ? (
+                    <button
+                      type="button"
+                      onClick={() => onAddToCart(p)}
+                      className="mt-3 w-full rounded-lg bg-[#fe0000] py-2 text-[11px] font-extrabold uppercase tracking-wider text-white hover:bg-[#e00000] transition flex items-center justify-center gap-1.5"
+                    >
+                      <ShoppingCart className="h-3 w-3" /> + ADD TO CART
+                    </button>
+                  ) : (
+                    <Link
+                      to={`/product/${p._id}`}
+                      className="mt-3 w-full rounded-lg bg-[#fbbf24] py-2 text-[11px] font-extrabold uppercase tracking-wider text-black hover:brightness-105 transition flex items-center justify-center gap-1.5"
+                    >
+                      <Bell className="h-3 w-3" /> NOTIFY ME
+                    </Link>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Trailing View More Card */}
+          <Link
+            to={`/category/${encodeURIComponent(categorySlug)}`}
+            className="w-[160px] shrink-0 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-[#11141c] p-4 text-center hover:border-[#fe0000]/60 transition"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#fe0000]/15 text-[#fe0000]">
+              <ArrowRight className="h-5 w-5" />
+            </div>
+            <span className="text-xs font-bold text-white">View more products</span>
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }
 
 export default function Home() {
+  const { add } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [featured, setFeatured] = useState<Product[]>([]);
-  const [activeCat, setActiveCat] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState({ products: false, featured: false });
-  const [visibleCount, setVisibleCount] = useState(16);
-  const [banners, setBanners] = useState<string[]>([]);
-  const [bannerIdx, setBannerIdx] = useState(0);
-  const bannerTimer = useRef<ReturnType<typeof setInterval>>(undefined);
-  const bannerLength = banners.length;
-
-  const nextBanner = useCallback(() => setBannerIdx((p) => (p + 1) % bannerLength), [bannerLength]);
-  const prevBanner = useCallback(() => setBannerIdx((p) => (p - 1 + bannerLength) % bannerLength), [bannerLength]);
+  const [activeL1, setActiveL1] = useState<HomePanelConfig['id']>('laptops');
+  const [toast, setToast] = useState<string | null>(null);
+  const l1ScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api.get('/settings/public/banners').then((r) => {
-      if (Array.isArray(r.data) && r.data.length > 0) setBanners(r.data);
-    }).catch(() => {});
+    fetchProducts()
+      .then((live) => {
+        const merged = [
+          ...(Array.isArray(live) ? live : []),
+          ...FALLBACK_BUILDER_PRODUCTS,
+          ...HOME_FALLBACK_PRODUCTS,
+        ];
+        setProducts(merged);
+      })
+      .catch(() => {
+        setProducts([...FALLBACK_BUILDER_PRODUCTS, ...HOME_FALLBACK_PRODUCTS]);
+      });
   }, []);
 
-  useEffect(() => {
-    if (banners.length < 2) return;
-    bannerTimer.current = setInterval(nextBanner, 2000);
-    return () => clearInterval(bannerTimer.current);
-  }, [banners.length, nextBanner]);
+  const handleAddToCart = (p: Product) => {
+    add(p, 1);
+    setToast(`Added ${p.name} to Bag`);
+    window.clearTimeout((window as unknown as { __homeToast?: number }).__homeToast);
+    (window as unknown as { __homeToast?: number }).__homeToast = window.setTimeout(() => {
+      setToast(null);
+    }, 2200);
+  };
 
-  useEffect(() => { fetchProducts().then((d) => { setProducts(d); setLoaded((p) => ({ ...p, products: true })); }); }, []);
-  useEffect(() => { fetchCategories(localStorage.getItem('primex_condition') || 'new').then(setCategories); }, []);
-  useEffect(() => { fetchFeaturedProducts().then((d) => { setFeatured(d); setLoaded((p) => ({ ...p, featured: true })); }); }, []);
-  useEffect(() => { if (loaded.products && loaded.featured) setLoading(false); }, [loaded]);
-
-  const filtered: Product[] = activeCat
-    ? products.filter((p) => p.category === activeCat)
-    : products;
+  const handleSelectL1 = (id: HomePanelConfig['id']) => {
+    setActiveL1(id);
+    const el = document.getElementById(`panel-${id}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <>
+    <div className="bg-[#000000] text-white min-h-screen">
+      {toast && (
+        <div className="fixed top-20 right-5 z-50 flex items-center gap-2 rounded-xl border border-white/15 bg-[#141722] px-4 py-3 text-xs font-bold text-white shadow-2xl animate-slide-down">
+          <CheckCircle2 className="h-4 w-4 text-[#22c55e]" />
+          <span>{toast}</span>
+        </div>
+      )}
 
-      <section className="container mx-auto px-4 pt-6 pb-8">
-        <div className="fb-hero-card p-6 sm:p-10 md:p-12">
-          <div className="relative z-10 grid items-center gap-8 md:grid-cols-2">
-            <div>
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#e63946]/35 bg-[#e63946]/15 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#ff6b78]">
-                <Zap className="h-3.5 w-3.5" /> Rig Configurator 2.0 · Custom PCs
-              </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight text-white">
-                Craft Your Ultimate <span className="text-[#e63946]">Custom PC</span>
-              </h1>
-              <p className="mt-4 max-w-lg text-sm sm:text-base text-[#94a3b8]">
-                Brand new &amp; certified pre-owned gaming rigs, GPUs, processors, and workstations engineered for peak FPS and reliability.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link
-                  to="/build-your-pc"
-                  className="fb-btn-crimson rounded-xl px-6 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider inline-flex items-center gap-2"
-                >
-                  <Zap className="h-4 w-4" /> Build Your PC
-                </Link>
-                <Link
-                  to={`/category/all?condition=${localStorage.getItem('primex_condition') || 'new'}`}
-                  className="rounded-xl border border-white/15 bg-[#191e2b] px-6 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#f8fafc] transition hover:border-[#e63946]/50 hover:bg-[#232a3d]"
-                >
-                  Browse Components
-                </Link>
-                <Link
-                  to="/sell"
-                  className="rounded-xl border border-[#38bdf8]/35 bg-[#38bdf8]/10 px-5 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#38bdf8] transition hover:bg-[#38bdf8]/20 inline-flex items-center gap-2"
-                >
-                  <Coins className="h-4 w-4" /> Sell Old Hardware
-                </Link>
-              </div>
-              <div className="mt-8 grid grid-cols-3 gap-4 max-w-md border-t border-white/[0.08] pt-6">
-                {[{ v: '10K+', l: 'PCs Built' }, { v: '500+', l: 'Components' }, { v: '4.9★', l: 'Rated' }].map((s) => (
-                  <div key={s.l}>
-                    <div className="text-xl sm:text-2xl font-black text-[#ff6b78]">{s.v}</div>
-                    <div className="text-[11px] uppercase tracking-wider text-[#94a3b8]">{s.l}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="relative flex justify-center">
-              <div className="relative rounded-2xl border border-white/10 bg-[#0d1017]/80 p-6 shadow-2xl">
-                <img
-                  src="/primex-logo.jpeg"
-                  alt="PrimeX PC Studio"
-                  className="w-44 sm:w-56 md:w-64 rounded-full object-cover ring-4 ring-[#e63946]/40 shadow-[0_0_50px_rgba(230,57,70,0.3)]"
-                />
-              </div>
-            </div>
+      {/* Festive Hero Banner (Famberzbuilt style) */}
+      <section
+        className="relative overflow-hidden border-b border-white/[0.08]"
+        style={{
+          background:
+            'radial-gradient(circle at 20% 40%, rgba(254, 0, 0, 0.14), transparent 45%), radial-gradient(circle at 80% 40%, rgba(22, 163, 74, 0.16), transparent 45%), linear-gradient(180deg, #06130b 0%, #05070a 100%)',
+        }}
+      >
+        {/* Top String Lights */}
+        <div className="flex items-center justify-around py-2 px-4 opacity-90">
+          {Array.from({ length: 18 }).map((_, i) => {
+            const colors = ['#fe0000', '#22c55e', '#fbbf24', '#ffffff'];
+            const c = colors[i % colors.length];
+            return (
+              <span
+                key={i}
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: c, boxShadow: `0 0 10px ${c}` }}
+              />
+            );
+          })}
+        </div>
+
+        <div className="container mx-auto px-4 py-14 sm:py-20 text-center relative z-10">
+          <div className="text-[11px] font-bold uppercase tracking-[0.35em] text-[#fbbf24]">
+            M E R R Y &nbsp; &amp; &nbsp; B R I G H T
+          </div>
+          <div className="mt-2 text-xs font-semibold uppercase tracking-[0.4em] text-white/80">
+            FESTIVE SPECIAL
+          </div>
+          <h1 className="mt-2 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-[#fef3c7] drop-shadow-[0_0_25px_rgba(251,191,36,0.25)]">
+            Winter Rig Deals
+          </h1>
+          <div className="mx-auto mt-3 h-0.5 w-44 rounded-full bg-gradient-to-r from-[#fe0000] via-[#fbbf24] to-[#22c55e]" />
+          <p className="mx-auto mt-4 max-w-xl text-xs sm:text-sm text-[#cbd5e1]">
+            Soft snowfall, warm lights — celebrate with festive deals on custom PCs, GPUs, laptops &amp; gear.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <a
+              href="#fb-shop-categories"
+              className="rounded-full bg-gradient-to-r from-[#fef3c7] to-[#fbbf24] px-6 py-2.5 text-xs font-extrabold uppercase tracking-wider text-black hover:brightness-105 transition"
+            >
+              Shop Deals
+            </a>
+            <Link
+              to="/build-your-pc"
+              className="rounded-full bg-[#fe0000] px-6 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#e00000] shadow-[0_0_20px_rgba(254,0,0,0.4)] transition"
+            >
+              Build Your PC
+            </Link>
           </div>
         </div>
       </section>
 
-      {banners.length > 0 && (
-        <section className="container mx-auto px-4 py-6">
-          <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-card">
-            <div className="relative aspect-[2/1] md:aspect-[2.5/1]">
-              {banners.map((b, i) => (
-                <img key={i} src={getImageUrl(b)} alt={`Banner ${i + 1}`}
-                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${i === bannerIdx ? 'opacity-100' : 'opacity-0'}`}
-                />
-              ))}
-            </div>
-            {banners.length > 1 && (
-              <>
-                <button onClick={prevBanner} className="absolute left-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 transition backdrop-blur-sm">
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button onClick={nextBanner} className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 transition backdrop-blur-sm">
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
-                  {banners.map((_, i) => (
-                    <button key={i} onClick={() => setBannerIdx(i)}
-                      className={`h-2 rounded-full transition ${i === bannerIdx ? 'w-6 bg-primary' : 'w-2 bg-white/50 hover:bg-white/80'}`}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
+      {/* Shop By Category L1 Scroller */}
+      <section id="fb-shop-categories" className="container mx-auto px-4 pt-8 pb-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-white">Shop by category</h2>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => l1ScrollRef.current?.scrollBy({ left: -240, behavior: 'smooth' })}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#141720] text-[#cbd5e1] hover:text-white transition"
+              aria-label="Previous categories"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => l1ScrollRef.current?.scrollBy({ left: 240, behavior: 'smooth' })}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#141720] text-[#cbd5e1] hover:text-white transition"
+              aria-label="Next categories"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
-        </section>
-      )}
-
-      {(featured.length > 0 || loading) && (
-        <section className="container mx-auto px-4 pb-12">
-          <div className="mb-6 flex items-center gap-3">
-            <Zap className="h-6 w-6 text-primary" />
-            <div>
-              <h2 className="font-display text-2xl font-black text-foreground">Hot Deals</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Limited time offers — grab them before they're gone!</p>
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {loading
-              ? Array.from({ length: 4 }).map((_, i) => <FeaturedCardSkeleton key={i} />)
-              : featured.map((p) => (
-              <Link key={p._id} to={`/product/${p._id}`} className="group relative flex flex-col overflow-hidden rounded-xl border border-primary/30 bg-card transition hover:-translate-y-1 hover:border-primary hover:shadow-[var(--shadow-glow)]">
-                <div className="absolute left-3 top-3 z-10 rounded-md bg-primary px-2 py-0.5 text-[10px] font-black text-primary-foreground animate-pulse">
-                  HOT
-                </div>
-                <div className="flex h-44 items-center justify-center overflow-hidden bg-gradient-to-br from-surface to-background">
-                  {p.images?.[0] ? <img src={getImageUrl(p.images[0])} alt={p.name} className="h-full w-full object-cover" /> : <MemoryStick className="h-16 w-16 text-primary/40" strokeWidth={1.2} />}
-                </div>
-                <div className="flex flex-1 flex-col gap-2 border-t border-border p-4">
-                  <h3 className="font-display text-sm font-bold leading-snug text-foreground line-clamp-2">{p.name}</h3>
-                  <p className="text-xs text-muted-foreground">{p.category}</p>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    {(p.salePrice && p.salePrice > 0) ? (
-                      <div className="flex items-baseline gap-2 flex-wrap">
-                        <span className="font-display text-lg font-black text-primary">{formatINR(p.salePrice)}</span>
-                        <span className="font-display text-lg font-black text-destructive line-through">{formatINR(p.price)}</span>
-                        <span className="text-[10px] font-bold text-primary">-{Math.round((1 - p.salePrice / p.price) * 100)}%</span>
-                      </div>
-                    ) : (
-                      <span className="font-display text-lg font-black text-primary">{formatINR(p.price)}</span>
-                    )}
-                  </div>
-                  {p.dealEndsAt && (
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <span className="text-[10px] text-muted-foreground">Ends in:</span>
-                      <CountdownTimer endsAt={p.dealEndsAt} />
-                    </div>
-                  )}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="container mx-auto px-4 py-16">
-        <div className="mb-8 flex items-end justify-between">
-          <div><h2 className="font-display text-3xl font-black text-foreground">Shop By Category</h2><p className="mt-1 text-sm text-muted-foreground">Every part you need for the perfect rig.</p></div>
-          {categories.length > 6 && <Link to="/categories" className="flex items-center gap-1 text-sm font-bold uppercase tracking-wider text-primary hover:underline">View All &rarr;</Link>}
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {categories.slice(0, 6).map((c) => {
-            const Icon = catIcons[c] || Box;
+
+        <div ref={l1ScrollRef} className="flex gap-3 overflow-x-auto pb-2 hide-scrollbar">
+          {HOME_PANELS.map((panel) => {
+            const Icon = L1_ICONS[panel.id];
+            const isActive = activeL1 === panel.id;
             return (
-            <Link key={c} to={`/category/${encodeURIComponent(c)}?condition=${localStorage.getItem('primex_condition') || 'refurbished'}`} className="group flex flex-col items-center gap-3 rounded-xl border bg-card p-5 transition hover:-translate-y-1 hover:border-primary hover:shadow-[var(--shadow-glow)]">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground"><Icon className="h-7 w-7" /></div>
-              <span className="text-sm font-bold uppercase tracking-wider text-foreground">{c}</span>
-            </Link>
+              <button
+                key={panel.id}
+                type="button"
+                onClick={() => handleSelectL1(panel.id)}
+                style={{
+                  background: panel.l1Gradient,
+                  borderColor: isActive ? panel.l1Accent : 'rgba(255,255,255,0.1)',
+                  boxShadow: isActive ? `0 0 22px ${panel.l1Accent}55` : undefined,
+                }}
+                className="relative w-[205px] h-[205px] shrink-0 rounded-2xl border-2 p-4 flex flex-col justify-between text-left transition hover:-translate-y-1 overflow-hidden"
+              >
+                <div className="text-lg font-black italic uppercase leading-tight tracking-tight text-white drop-shadow">
+                  {panel.l1Title}
+                </div>
+                <div className="flex items-end justify-between">
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black"
+                    style={{ backgroundColor: panel.l1Accent }}
+                  >
+                    Explore
+                  </span>
+                  <Icon className="h-16 w-16 text-white/85 drop-shadow-lg" />
+                </div>
+              </button>
             );
           })}
         </div>
       </section>
 
-      <section id="products" className="bg-surface/40 py-10 sm:py-16">
+      {/* 5 Category Panels with Promo Banners & Subcategory Carousels */}
+      <section className="container mx-auto px-4 space-y-8 pb-12">
+        {HOME_PANELS.map((panel) => (
+          <div key={panel.id} id={`panel-${panel.id}`} className="space-y-5 scroll-mt-28">
+            {/* Panel Promo Banner */}
+            <div
+              className="rounded-2xl border border-white/10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{
+                background: `radial-gradient(circle at 80% 50%, ${panel.l1Accent}22, transparent 55%), linear-gradient(135deg, #111520 0%, #090b10 100%)`,
+              }}
+            >
+              <div>
+                <div
+                  className="text-[11px] font-extrabold uppercase tracking-[0.2em]"
+                  style={{ color: panel.l1Accent }}
+                >
+                  {panel.bannerKicker}
+                </div>
+                <h2 className="mt-1 text-2xl sm:text-3xl font-black italic uppercase tracking-tight text-white">
+                  {panel.bannerTitleWhite}
+                  <span style={{ color: panel.l1Accent }}>{panel.bannerTitleAccent}</span>
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-[#94a3b8]">{panel.bannerSubtitle}</p>
+              </div>
+              <Link
+                to={panel.bannerCtaLink}
+                style={{ backgroundColor: panel.l1Accent }}
+                className={`shrink-0 rounded-xl px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition hover:brightness-110 text-center ${
+                  panel.id === 'laptops' || panel.id === 'software' ? 'text-black' : 'text-white'
+                }`}
+              >
+                {panel.bannerCta}
+              </Link>
+            </div>
+
+            {/* Subcategory Sections */}
+            <div className="space-y-5">
+              {panel.subcategories.map((sub) => {
+                const subProducts = products.filter(sub.matchFn);
+                return (
+                  <ProductCarouselSection
+                    key={sub.id}
+                    title={sub.title}
+                    categorySlug={sub.categorySlug}
+                    chips={sub.chips}
+                    products={subProducts}
+                    onAddToCart={handleAddToCart}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Brand / Custom Rig Showcase Section */}
+      <section className="border-t border-white/[0.08] bg-gradient-to-b from-[#06130b] to-[#050608] py-12">
         <div className="container mx-auto px-4">
-          <div className="mb-6 sm:mb-8 flex items-end justify-between">
-            <div><div className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-primary">Shop</div><h2 className="mt-1 font-display text-2xl sm:text-3xl font-black text-foreground">{activeCat ?? 'All Products'}</h2></div>
-            {activeCat && <button onClick={() => setActiveCat(null)} className="text-xs sm:text-sm font-bold uppercase tracking-wider text-primary hover:underline">Clear filter x</button>}
-          </div>
-          {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-              {Array.from({ length: 4 }).map((_, i) => <ProductCardSkeleton key={i} />)}
+          <div className="mx-auto max-w-4xl rounded-2xl border border-white/10 bg-[#0d1017] p-6 sm:p-10 text-center shadow-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#fe0000]/15 border border-[#fe0000]/30 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff6b78]">
+              <Sparkles className="h-3.5 w-3.5" /> Rigid Wooden Crate &amp; Stress Tested
             </div>
-          ) : filtered.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-10 sm:p-16 text-center text-sm text-muted-foreground">No products yet{activeCat ? ` in ${activeCat}` : ''}.</div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-              {filtered.slice(0, visibleCount).map((p) => (
-                <Link key={p._id} to={`/product/${p._id}`} className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition hover:-translate-y-1 hover:border-primary hover:shadow-[var(--shadow-card)]">
-                  <span className="absolute right-2 sm:right-3 top-2 sm:top-3 z-10 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-background/80 text-muted-foreground transition hover:text-primary"><Heart className="h-3.5 w-3.5 sm:h-4 sm:w-4" /></span>
-                  <div className="flex h-32 sm:h-48 items-center justify-center overflow-hidden bg-gradient-to-br from-surface to-background">
-                    {p.images?.[0] ? <img src={getImageUrl(p.images[0])} alt={p.name} className="h-full w-full object-cover" /> : <MemoryStick className="h-12 w-12 sm:h-20 sm:w-20 text-primary/40" strokeWidth={1.2} />}
-                  </div>
-                  <div className="flex flex-1 flex-col gap-1.5 sm:gap-2 border-t border-border p-3 sm:p-4">
-                    <h3 className="font-display text-xs sm:text-sm font-bold leading-snug text-foreground line-clamp-2">{p.name}</h3>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground">{p.category}</p>
-                    <span className={`mt-0.5 sm:mt-1 inline-flex w-fit rounded px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[11px] font-bold ${p.stock > 0 ? 'bg-primary/15 text-primary' : 'bg-destructive/20 text-destructive'}`}>{p.stock > 0 ? 'In Stock' : 'Out Of Stock'}</span>
-                    <div className="mt-1 sm:mt-2 flex items-baseline gap-1.5 sm:gap-2">
-                      {p.salePrice && p.salePrice > 0 ? (
-                        <><span className="font-display text-sm sm:text-lg font-black text-primary">{formatINR(p.salePrice)}</span><span className="font-display text-xs sm:text-lg font-black text-destructive line-through">{formatINR(p.price)}</span></>
-                      ) : (
-                        <span className="font-display text-sm sm:text-lg font-black text-primary">{formatINR(p.price)}</span>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              ))}
+            <h2 className="mt-3 text-2xl sm:text-3xl font-black text-white">
+              Pro-Built Custom Rigs, Delivered Safely Across India
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-[#94a3b8]">
+              Every PC is BIOS-updated, stress-benchmarked, and packed in custom foam &amp; rigid wooden crating before dispatch.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                to="/build-your-pc"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#fe0000] px-6 py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white hover:bg-[#e00000] transition"
+              >
+                <Play className="h-4 w-4" /> Launch Rig Configurator 2.0
+              </Link>
             </div>
-          )}
-          {!loading && visibleCount < filtered.length && (
-            <div className="mt-6 sm:mt-8 flex justify-center">
-              <button onClick={() => setVisibleCount((c) => c + 16)} className="rounded-xl border border-primary bg-primary/10 px-6 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-primary transition hover:bg-primary hover:text-primary-foreground hover:shadow-[var(--shadow-glow)]">
-                Load More ({filtered.length - visibleCount} left)
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="container mx-auto px-4 py-10 sm:py-16">
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
-          {[{ icon: Wrench, t: 'Expert Custom Builds', d: 'Hand-assembled by certified PC builders with rigorous testing.' }, { icon: Shield, t: 'Genuine Components', d: '100% authentic parts with full manufacturer warranty.' }, { icon: Truck, t: 'Pan-India Delivery', d: 'Safe, insured shipping straight to your doorstep.' }, { icon: Zap, t: 'Performance Tuned', d: 'BIOS, RAM and storage tuned for maximum FPS out of the box.' }].map((f) => (
-            <div key={f.t} className="rounded-xl border border-border bg-card p-5 sm:p-6"><f.icon className="h-6 w-6 sm:h-8 sm:w-8 text-primary" /><h3 className="mt-3 sm:mt-4 font-display text-base sm:text-lg font-bold text-foreground">{f.t}</h3><p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-muted-foreground">{f.d}</p></div>
-          ))}
-        </div>
-      </section>
-
-      <section className="container mx-auto px-4 pb-16">
-        <div className="fb-hero-card p-8 sm:p-12 text-center">
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-white">Ready to build your <span className="text-[#e63946]">dream rig?</span></h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm sm:text-base text-[#94a3b8]">Use our Rig Configurator 2.0 to pick compatible parts, get AI budget recommendations, and order with insured PAN-India delivery.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link to="/build-your-pc" className="fb-btn-crimson rounded-xl px-7 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider">Launch PC Builder</Link>
-            <Link to="/sell" className="rounded-xl border border-white/15 bg-[#191e2b] px-6 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-white transition hover:border-[#e63946]/50 hover:bg-[#232a3d] flex items-center gap-2"><Coins className="h-4 w-4 text-[#ff6b78]" /> Sell Your Old Hardware</Link>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
